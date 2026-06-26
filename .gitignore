@@ -1,0 +1,27 @@
+# Python envs (recreatable, huge)
+.venv/
+.venv-pw/
+.venv-xtts/
+__pycache__/
+*.pyc
+
+# Cloned model repo + checkpoints (multi-GB — never commit)
+OpenVoice/
+checkpoints/
+*.pth
+
+# Browser automation profile (Ruwail's machine only)
+.chrome-profile/
+
+# Ephemeral runtime URL (changes every Colab session)
+.api_url.txt
+
+# nested helper git repo (notebook is mirrored at repo root)
+colab-repo/
+
+# Pre-rendered samples are voice-specific — render your own (see render_samples.sh)
+frontend/samples/*.wav
+
+# OS / misc
+.DS_Store
+*.aiff

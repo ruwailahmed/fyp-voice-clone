@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Rhapsody — One-Shot Neural Voice Cloning</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..900;1,9..144,300..600&family=Hanken+Grotesk:wght@300..800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0b0908; --bg2:#100c0a;
+    --panel:rgba(26,21,18,.55); --panel-solid:#16120f;
+    --line:rgba(245,239,227,.09); --line2:rgba(245,239,227,.16);
+    --ink:#f5efe3; --muted:#a89e8e; --faint:#6e6557;
+    --ember:#ff5c33; --ember-2:#ff8a4c; --gold:#e6b15a; --good:#74d7ab;
+    --serif:"Fraunces",Georgia,serif; --sans:"Hanken Grotesk",system-ui,sans-serif; --mono:"JetBrains Mono",monospace;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);
+    -webkit-font-smoothing:antialiased;overflow-x:hidden}
+  /* atmosphere */
+  body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;
+    background:
+      radial-gradient(900px 520px at 82% -6%, rgba(255,92,51,.18), transparent 60%),
+      radial-gradient(760px 480px at -8% 104%, rgba(230,177,90,.10), transparent 58%),
+      radial-gradient(600px 600px at 50% 120%, rgba(255,138,76,.06), transparent 60%);}
+  .grain{position:fixed;inset:0;z-index:1;pointer-events:none;opacity:.05;mix-blend-mode:soft-light;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");}
+  .shell{position:relative;z-index:2;max-width:1180px;margin:0 auto;padding:0 28px}
+
+  /* ---------- nav ---------- */
+  nav{position:sticky;top:0;z-index:40;display:flex;align-items:center;justify-content:space-between;
+    padding:18px 0 16px;backdrop-filter:blur(12px);
+    -webkit-backdrop-filter:blur(12px);border-bottom:1px solid transparent;transition:.3s}
+  nav.scrolled{border-bottom:1px solid var(--line);background:rgba(11,9,8,.6)}
+  .brand{display:flex;align-items:center;gap:12px}
+  .mark{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;position:relative;overflow:hidden;
+    background:linear-gradient(150deg,var(--ember),var(--gold));box-shadow:0 6px 24px rgba(255,92,51,.3)}
+  .mark svg{width:21px;height:21px}
+  .brand b{font-family:var(--mono);font-size:14px;letter-spacing:3px;font-weight:500;text-transform:uppercase}
+  .nlinks{display:flex;align-items:center;gap:30px}
+  .nlinks a{color:var(--muted);text-decoration:none;font-size:13px;font-family:var(--mono);letter-spacing:.5px;transition:.18s}
+  .nlinks a:hover{color:var(--ink)}
+  .pill{display:flex;align-items:center;gap:9px;font-family:var(--mono);font-size:11.5px;color:var(--muted);
+    border:1px solid var(--line);padding:7px 13px;border-radius:100px;background:rgba(0,0,0,.2)}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--faint)}
+  .dot.on{background:var(--good);box-shadow:0 0 0 0 rgba(116,215,171,.5);animation:pulse 2.2s infinite}
+  .dot.bad{background:var(--ember)}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(116,215,171,.5)}70%{box-shadow:0 0 0 7px rgba(116,215,171,0)}100%{box-shadow:0 0 0 0 rgba(116,215,171,0)}}
+  @media(max-width:720px){.nlinks a{display:none}}
+
+  /* ---------- hero ---------- */
+  .hero{padding:78px 0 30px;text-align:center;position:relative}
+  .eyebrow{display:inline-flex;align-items:center;gap:10px;font-family:var(--mono);font-size:12px;letter-spacing:2px;
+    text-transform:uppercase;color:var(--gold);border:1px solid var(--line);border-radius:100px;padding:8px 16px;margin-bottom:30px;
+    background:rgba(230,177,90,.05)}
+  .eyebrow .gem{width:6px;height:6px;border-radius:50%;background:var(--gold);box-shadow:0 0 10px var(--gold)}
+  h1.title{font-family:var(--serif);font-weight:340;font-size:clamp(42px,7.4vw,92px);line-height:.98;
+    letter-spacing:-.02em;margin:0 auto;max-width:13ch}
+  h1.title em{font-style:italic;font-weight:400;
+    background:linear-gradient(120deg,var(--ember),var(--gold));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .sub{max-width:60ch;margin:26px auto 0;font-size:clamp(15px,1.7vw,18px);line-height:1.65;color:var(--muted);font-weight:340}
+  .cta{display:flex;gap:14px;justify-content:center;margin-top:38px;flex-wrap:wrap}
+  .btn{font-family:var(--sans);font-size:14.5px;font-weight:600;border-radius:13px;padding:14px 26px;cursor:pointer;
+    text-decoration:none;display:inline-flex;align-items:center;gap:9px;border:1px solid transparent;transition:.18s}
+  .btn-primary{color:#1a0d07;background:linear-gradient(135deg,var(--ember),var(--gold));
+    box-shadow:0 12px 34px rgba(255,92,51,.32)}
+  .btn-primary:hover{transform:translateY(-2px);box-shadow:0 18px 44px rgba(255,92,51,.42)}
+  .btn-ghost{color:var(--ink);border-color:var(--line2);background:rgba(255,255,255,.02)}
+  .btn-ghost:hover{border-color:var(--gold);color:var(--gold)}
+  /* voiceprint band */
+  .voiceprint{margin:54px auto 0;max-width:720px}
+  #heroWave{width:100%;height:96px;display:block;opacity:.9}
+  .stat-row{display:flex;gap:38px;justify-content:center;flex-wrap:wrap;margin-top:42px;
+    font-family:var(--mono);color:var(--faint);font-size:12px;letter-spacing:.5px}
+  .stat-row b{display:block;font-family:var(--serif);font-size:28px;color:var(--ink);font-weight:400;letter-spacing:0;margin-bottom:2px}
+
+  /* reveal */
+  .rise{opacity:0;transform:translateY(22px);animation:rise .9s cubic-bezier(.2,.7,.2,1) forwards}
+  @keyframes rise{to{opacity:1;transform:none}}
+
+  /* ---------- section frame ---------- */
+  .sec{padding:64px 0}
+  .sec-head{display:flex;align-items:baseline;gap:16px;margin-bottom:30px}
+  .sec-num{font-family:var(--mono);font-size:12px;color:var(--ember);letter-spacing:1px}
+  .sec-head h2{font-family:var(--serif);font-weight:360;font-size:clamp(26px,3.6vw,40px);margin:0;letter-spacing:-.01em}
+  .sec-head p{margin:6px 0 0;color:var(--muted);font-size:14.5px}
+
+  /* ---------- studio ---------- */
+  .studio{display:grid;grid-template-columns:1fr 1.05fr;gap:20px}
+  @media(max-width:900px){.studio{grid-template-columns:1fr}}
+  .panel{background:var(--panel);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+    border:1px solid var(--line);border-radius:22px;padding:26px;position:relative;overflow:hidden}
+  .panel::before{content:"";position:absolute;top:0;left:0;right:0;height:1px;
+    background:linear-gradient(90deg,transparent,rgba(255,138,76,.35),transparent)}
+  .plabel{font-family:var(--mono);font-size:11px;letter-spacing:2px;text-transform:uppercase;color:var(--faint);
+    display:flex;align-items:center;gap:9px;margin-bottom:20px}
+  .plabel .ix{display:grid;place-items:center;width:20px;height:20px;border-radius:7px;color:#1a0d07;font-weight:700;
+    background:linear-gradient(135deg,var(--ember),var(--gold));font-family:var(--sans);font-size:11px}
+
+  .orb-wrap{display:flex;flex-direction:column;align-items:center;gap:16px;padding:10px 0 4px}
+  .orb{width:132px;height:132px;border-radius:50%;border:none;cursor:pointer;position:relative;
+    background:radial-gradient(circle at 38% 32%,#241c16,#120e0b);
+    box-shadow:inset 0 0 0 1px var(--line2), 0 18px 50px rgba(0,0,0,.55);
+    display:grid;place-items:center;transition:transform .15s}
+  .orb:hover{transform:scale(1.03)} .orb:active{transform:scale(.97)}
+  .orb svg{width:46px;height:46px;fill:var(--ink);opacity:.92}
+  .orb.rec{background:radial-gradient(circle at 50% 50%,rgba(255,92,51,.4),#120e0b)}
+  .orb.rec::before{content:"";position:absolute;inset:-7px;border-radius:50%;border:2px solid var(--ember);animation:ring 1.3s ease-out infinite}
+  @keyframes ring{0%{transform:scale(.95);opacity:.9}100%{transform:scale(1.28);opacity:0}}
+  .hint{font-size:13px;color:var(--faint);text-align:center}
+  .or{display:flex;align-items:center;gap:14px;color:var(--faint);font-family:var(--mono);font-size:11px;letter-spacing:2px;margin:8px 0}
+  .or::before,.or::after{content:"";height:1px;background:var(--line);flex:1}
+  .upload{display:block;border:1px dashed var(--line2);border-radius:14px;padding:14px;text-align:center;
+    color:var(--muted);font-size:13.5px;cursor:pointer;transition:.16s}
+  .upload:hover{border-color:var(--gold);color:var(--ink);background:rgba(230,177,90,.04)}
+  .refstate{margin-top:16px;font-size:13px;color:var(--good);min-height:18px}
+  audio{width:100%;margin-top:10px;filter:saturate(.85) contrast(1.05)}
+
+  .fld{display:block;font-family:var(--mono);font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:var(--faint);margin:0 0 9px}
+  textarea{width:100%;min-height:104px;resize:vertical;background:rgba(0,0,0,.28);border:1px solid var(--line);
+    color:var(--ink);border-radius:14px;padding:14px 15px;font-family:var(--sans);font-size:15px;line-height:1.55}
+  textarea:focus{outline:none;border-color:var(--gold);box-shadow:0 0 0 3px rgba(230,177,90,.1)}
+
+  .chips{display:flex;flex-wrap:wrap;gap:9px}
+  .chip{border:1px solid var(--line);background:rgba(0,0,0,.22);color:var(--muted);border-radius:12px;
+    padding:9px 14px;font-size:13.5px;cursor:pointer;transition:.15s;display:flex;align-items:center;gap:7px}
+  .chip:hover{border-color:var(--line2);color:var(--ink);transform:translateY(-1px)}
+  .chip.sel{color:#1a0d07;border-color:transparent;background:linear-gradient(135deg,var(--ember),var(--gold));
+    box-shadow:0 6px 20px rgba(255,92,51,.3);font-weight:600}
+  .chip .e{font-size:15px}
+
+  .slider-row{display:flex;align-items:center;gap:16px;margin-top:4px}
+  input[type=range]{-webkit-appearance:none;appearance:none;height:4px;border-radius:5px;flex:1;
+    background:linear-gradient(90deg,var(--ember),var(--gold));outline:none}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;
+    background:#fff;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.6)}
+  .sval{font-family:var(--mono);color:var(--ink);font-size:13px;width:56px;text-align:right}
+
+  .go{margin-top:24px;width:100%;border:none;border-radius:15px;padding:16px;cursor:pointer;
+    font-family:var(--sans);font-size:15.5px;font-weight:700;color:#1a0d07;letter-spacing:.2px;
+    background:linear-gradient(135deg,var(--ember),var(--gold));box-shadow:0 12px 32px rgba(255,92,51,.3);
+    transition:.16s;display:flex;align-items:center;justify-content:center;gap:11px}
+  .go:hover{transform:translateY(-2px);box-shadow:0 18px 42px rgba(255,92,51,.42)}
+  .go:disabled{opacity:.55;cursor:not-allowed;transform:none}
+  .spin{width:16px;height:16px;border:2px solid rgba(26,13,7,.35);border-top-color:#1a0d07;border-radius:50%;animation:sp .7s linear infinite;display:none}
+  @keyframes sp{to{transform:rotate(360deg)}}
+  .go.busy .spin{display:inline-block}
+
+  .out{margin-top:20px;display:none}
+  #wave{width:100%;height:104px;display:block;border-radius:14px;background:rgba(0,0,0,.3);border:1px solid var(--line)}
+  .out-bar{display:flex;align-items:center;justify-content:space-between;margin-top:12px;gap:10px}
+  #outMeta{font-family:var(--mono);font-size:12px;color:var(--muted)}
+  .ghost{background:rgba(0,0,0,.25);border:1px solid var(--line);color:var(--muted);border-radius:11px;padding:9px 14px;
+    font-size:12.5px;font-family:var(--mono);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:7px}
+  .ghost:hover{color:var(--ink);border-color:var(--gold)}
+  .history{margin-top:16px;display:flex;flex-direction:column;gap:9px}
+  .hrow{display:flex;align-items:center;gap:12px;font-size:13px;color:var(--muted);
+    background:rgba(0,0,0,.22);border:1px solid var(--line);border-radius:11px;padding:10px 13px}
+  .hrow .tag{font-family:var(--mono);font-size:10.5px;color:#1a0d07;background:var(--gold);border-radius:6px;padding:3px 8px;letter-spacing:.5px}
+  .hrow button{margin-left:auto;background:none;border:none;color:var(--gold);cursor:pointer;font-size:14px}
+
+  /* ---------- how it works ---------- */
+  .feat{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+  @media(max-width:820px){.feat{grid-template-columns:1fr}}
+  .fcard{border:1px solid var(--line);border-radius:18px;padding:26px;background:rgba(255,255,255,.012);transition:.2s}
+  .fcard:hover{border-color:var(--line2);transform:translateY(-3px)}
+  .fcard .fi{font-family:var(--serif);font-size:30px;color:var(--ember);margin-bottom:14px}
+  .fcard h3{font-family:var(--serif);font-weight:420;font-size:20px;margin:0 0 8px}
+  .fcard p{margin:0;color:var(--muted);font-size:14px;line-height:1.6}
+
+  /* ---------- footer ---------- */
+  footer{border-top:1px solid var(--line);margin-top:40px;padding:40px 0 60px;
+    display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;color:var(--faint);font-size:13px}
+  footer b{color:var(--muted);font-weight:600}
+  footer .mono{font-family:var(--mono);font-size:11.5px;letter-spacing:.5px}
+
+  /* ---------- settings ---------- */
+  #gearBtn{position:fixed;right:22px;bottom:22px;z-index:60;width:50px;height:50px;border-radius:50%;cursor:pointer;
+    border:1px solid var(--line2);background:var(--panel-solid);color:var(--muted);font-size:20px;display:grid;place-items:center;
+    box-shadow:0 10px 30px rgba(0,0,0,.5);transition:.2s}
+  #gearBtn:hover{color:var(--gold);transform:rotate(40deg)}
+  #settingsPanel{position:fixed;right:22px;bottom:84px;z-index:60;width:min(380px,calc(100vw - 44px));
+    background:var(--panel-solid);border:1px solid var(--line2);border-radius:18px;padding:20px;
+    box-shadow:0 24px 60px rgba(0,0,0,.6);opacity:0;transform:translateY(12px) scale(.97);pointer-events:none;transition:.22s}
+  #settingsPanel.open{opacity:1;transform:none;pointer-events:auto}
+  #settingsPanel h4{font-family:var(--mono);font-size:11px;letter-spacing:2px;text-transform:uppercase;color:var(--faint);margin:0 0 14px}
+  .urlrow{display:flex;gap:8px}
+  .urlrow input{flex:1;background:rgba(0,0,0,.3);border:1px solid var(--line);color:var(--ink);border-radius:11px;padding:11px 13px;font-family:var(--mono);font-size:12px}
+  .urlrow input:focus{outline:none;border-color:var(--gold)}
+  .toggle{display:flex;align-items:center;gap:11px;margin-top:16px;color:var(--muted);cursor:pointer;font-size:13px;line-height:1.4}
+  .switch{flex:0 0 auto;width:40px;height:23px;border-radius:12px;background:var(--line2);position:relative;transition:.2s}
+  .switch::after{content:"";position:absolute;top:2px;left:2px;width:19px;height:19px;border-radius:50%;background:#fff;transition:.2s}
+  .switch.on{background:var(--good)}.switch.on::after{left:19px}
+
+  .toast{position:fixed;bottom:26px;left:50%;transform:translateX(-50%);z-index:80;background:var(--panel-solid);
+    border:1px solid var(--line2);color:var(--ink);padding:13px 20px;border-radius:13px;font-size:13.5px;
+    box-shadow:0 16px 44px rgba(0,0,0,.55);opacity:0;pointer-events:none;transition:.25s}
+  .toast.show{opacity:1}.toast.err{border-color:var(--ember)}
+  ::selection{background:rgba(255,92,51,.3);color:#fff}
+  ::-webkit-scrollbar{width:11px}::-webkit-scrollbar-thumb{background:#2a221c;border-radius:8px;border:3px solid var(--bg)}
+</style>
+</head>
+<body>
+<div class="grain"></div>
+
+<div class="shell">
+  <!-- NAV -->
+  <nav id="nav">
+    <div class="brand">
+      <span class="mark"><svg viewBox="0 0 24 24" fill="#1a0d07"><path d="M3 12h2l2-7 3 16 3-12 2 5h6" stroke="#1a0d07" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+      <b>Rhapsody</b>
+    </div>
+    <div class="nlinks">
+      <a href="#studio">Studio</a>
+      <a href="#how">How it works</a>
+      <a href="#about">Project</a>
+      <span class="pill"><span id="dot" class="dot"></span><span id="connText">connecting…</span></span>
+    </div>
+  </nav>
+
+  <!-- HERO -->
+  <header class="hero">
+    <div class="eyebrow rise" style="animation-delay:.05s"><span class="gem"></span>VoxCPM2 · Tokenizer-free neural synthesis</div>
+    <h1 class="title rise" style="animation-delay:.15s">Clone a voice from a single breath — then give it <em>feeling.</em></h1>
+    <p class="sub rise" style="animation-delay:.28s">Rhapsody reproduces any voice from roughly ten seconds of audio and lets you direct its emotion, prosody and pace — one-shot, no training, studio-grade 48&nbsp;kHz output.</p>
+    <div class="cta rise" style="animation-delay:.4s">
+      <a href="#studio" class="btn btn-primary">Open the studio →</a>
+      <a href="#how" class="btn btn-ghost">How it works</a>
+    </div>
+    <div class="voiceprint rise" style="animation-delay:.5s"><canvas id="heroWave"></canvas></div>
+    <div class="stat-row rise" style="animation-delay:.62s">
+      <div><b>~10s</b>reference audio</div>
+      <div><b>9</b>emotion modes</div>
+      <div><b>48kHz</b>output fidelity</div>
+      <div><b>30+</b>languages</div>
+    </div>
+  </header>
+
+  <!-- STUDIO -->
+  <section class="sec" id="studio">
+    <div class="sec-head">
+      <span class="sec-num">01</span>
+      <div><h2>The cloning studio</h2><p>Record a reference, write your line, choose a feeling — hear it back in that voice.</p></div>
+    </div>
+    <div class="studio">
+      <!-- reference -->
+      <div class="panel">
+        <div class="plabel"><span class="ix">1</span>Reference voice — one shot</div>
+        <div class="orb-wrap">
+          <button id="orb" class="orb" title="Record 8–15 seconds">
+            <svg id="orbIcon" viewBox="0 0 24 24"><path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zm7 9a7 7 0 0 1-14 0H3a9 9 0 0 0 8 8.94V23h2v-2.06A9 9 0 0 0 21 12h-2z"/></svg>
+          </button>
+          <div class="hint" id="recHint">Tap to record · speak naturally for 8–15 s</div>
+        </div>
+        <div class="or">OR</div>
+        <label class="upload" for="file">⤴ &nbsp;Upload a clean voice clip (.wav / .mp3)</label>
+        <input id="file" type="file" accept="audio/*" hidden />
+        <div class="refstate" id="refState"></div>
+        <audio id="refPreview" controls hidden></audio>
+      </div>
+      <!-- controls -->
+      <div class="panel">
+        <div class="plabel"><span class="ix">2</span>Script · emotion · prosody</div>
+        <label class="fld">Text to speak</label>
+        <textarea id="text">Hello — this is a live demonstration of one-shot voice cloning with full emotion and prosody control.</textarea>
+        <label class="fld" style="margin-top:20px">Emotion</label>
+        <div class="chips" id="chips"></div>
+        <label class="fld" style="margin-top:22px">Speed / prosody</label>
+        <div class="slider-row">
+          <input id="speed" type="range" min="0.5" max="2" step="0.05" value="1" />
+          <span class="sval" id="speedVal">1.00×</span>
+        </div>
+        <button id="go" class="go"><span class="spin"></span><span id="goLabel">Clone &amp; speak</span></button>
+      </div>
+    </div>
+
+    <!-- output -->
+    <div class="panel out" id="outCard" style="margin-top:20px">
+      <div class="plabel"><span class="ix">3</span>Result</div>
+      <canvas id="wave" width="1100" height="104"></canvas>
+      <audio id="outAudio" controls style="margin-top:14px"></audio>
+      <div class="out-bar">
+        <div id="outMeta"></div>
+        <a id="dl" class="ghost" download="cloned.wav">⤓ Download</a>
+      </div>
+      <div class="history" id="history"></div>
+    </div>
+  </section>
+
+  <!-- HOW IT WORKS -->
+  <section class="sec" id="how">
+    <div class="sec-head">
+      <span class="sec-num">02</span>
+      <div><h2>How it works</h2><p>A tokenizer-free diffusion backbone, wrapped in a real-time control layer.</p></div>
+    </div>
+    <div class="feat">
+      <div class="fcard"><div class="fi">✸</div><h3>One-shot cloning</h3><p>A single short reference is encoded into a speaker representation — no per-voice fine-tuning, no training run. The model generalises timbre, accent and cadence from one example.</p></div>
+      <div class="fcard"><div class="fi">❋</div><h3>Emotion &amp; prosody</h3><p>Natural-language style prompts steer delivery — cheerful, sorrowful, furious, a hush — while a continuous control governs pace, so the same voice carries any feeling.</p></div>
+      <div class="fcard"><div class="fi">◈</div><h3>Multilingual, 48 kHz</h3><p>Built on VoxCPM2, trained on millions of hours across 30+ languages, generating studio-grade 48 kHz speech with cross-lingual voice transfer.</p></div>
+    </div>
+  </section>
+
+  <!-- FOOTER -->
+  <footer id="about">
+    <div>
+      <b>Rhapsody</b> — One-shot neural voice cloning with prosody &amp; emotion control.<br>
+      <span style="color:var(--faint)">Final Year Project · a voice-cloning system &amp; control interface built on a pretrained backbone.</span>
+    </div>
+    <div class="mono">BACKBONE: VoxCPM2 (OpenBMB)<br>ARXIV: 2509.24650 · ICLR 2026</div>
+  </footer>
+</div>
+
+<!-- settings -->
+<button id="gearBtn" title="Backend &amp; rehearsal settings">⚙</button>
+<div id="settingsPanel">
+  <h4>Backend connection</h4>
+  <div class="urlrow">
+    <input id="apiUrl" placeholder="https://xxxx.trycloudflare.com" />
+    <button class="ghost" id="saveUrl">Connect</button>
+  </div>
+  <div class="toggle" id="rehearsalToggle">
+    <span class="switch" id="rehearsalSwitch"></span>
+    <span>Rehearsal mode — play bundled <code>/samples</code> offline (demo safety net)</span>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const EMO = [
+  {k:"default",e:"🎙️",l:"Neutral"},{k:"cheerful",e:"😄",l:"Cheerful"},
+  {k:"sad",e:"😢",l:"Sad"},{k:"angry",e:"😠",l:"Angry"},
+  {k:"excited",e:"🤩",l:"Excited"},{k:"friendly",e:"🙂",l:"Friendly"},
+  {k:"terrified",e:"😱",l:"Terrified"},{k:"shouting",e:"📢",l:"Shouting"},
+  {k:"whispering",e:"🤫",l:"Whisper"},
+];
+// strong style prompts — VoxCPM needs aggressive descriptions to override the reference's neutral prosody
+const EMO_PROMPT = {
+  default:"", friendly:"(warm, friendly, welcoming and kind tone) ",
+  cheerful:"(extremely cheerful, upbeat, joyful and smiling) ",
+  sad:"(deeply sad, sorrowful, slow and trembling, on the verge of tears) ",
+  angry:"(furious, shouting angrily with intense rage) ",
+  excited:"(extremely excited, energetic, fast and enthusiastic) ",
+  terrified:"(terrified, fearful, trembling and panicked) ",
+  shouting:"(shouting very loudly and forcefully) ",
+  whispering:"(very soft quiet whisper, hushed and breathy) ",
+};
+// paste your own Colab tunnel URL into the ⚙ settings panel (it's saved per-browser)
+let state = { api: localStorage.getItem("api")||"", emotion:"default", refBlob:null, rehearsal:false };
+
+const $ = s => document.querySelector(s);
+const toast = (m, err=false)=>{const t=$("#toast");t.textContent=m;t.className="toast show"+(err?" err":"");setTimeout(()=>t.className="toast",2600);};
+
+// nav shadow on scroll
+addEventListener("scroll",()=>$("#nav").classList.toggle("scrolled",scrollY>20));
+
+// build emotion chips
+const chips = $("#chips");
+EMO.forEach((x,i)=>{
+  const c=document.createElement("div");
+  c.className="chip"+(i===0?" sel":""); c.dataset.k=x.k;
+  c.innerHTML=`<span class="e">${x.e}</span>${x.l}`;
+  c.onclick=()=>{document.querySelectorAll(".chip").forEach(n=>n.classList.remove("sel"));c.classList.add("sel");state.emotion=x.k;};
+  chips.appendChild(c);
+});
+
+// speed
+$("#speed").oninput=e=>$("#speedVal").textContent=Number(e.target.value).toFixed(2)+"×";
+
+// ---- backend health ----
+async function ping(){
+  if(state.rehearsal){setConn("rehearsal",false,true);return;}
+  if(!state.api){setConn("set API URL",false);return;}
+  try{
+    const r=await fetch(state.api.replace(/\/$/,"")+"/health",{method:"GET"});
+    if(r.ok){const j=await r.json();setConn("live · "+(j.device||"gpu"),true);}else setConn("backend error",false,false,true);
+  }catch(e){setConn("offline",false,false,true);}
+}
+function setConn(txt,on,rehearsal=false,bad=false){
+  $("#connText").textContent=txt;
+  const d=$("#dot"); d.className="dot"+(on?" on":bad?" bad":rehearsal?" on":"");
+}
+$("#apiUrl").value=state.api;
+$("#saveUrl").onclick=()=>{state.api=$("#apiUrl").value.trim();localStorage.setItem("api",state.api);ping();toast("Connected");};
+
+// settings panel
+$("#gearBtn").onclick=()=>$("#settingsPanel").classList.toggle("open");
+$("#rehearsalToggle").onclick=()=>{
+  state.rehearsal=!state.rehearsal;
+  $("#rehearsalSwitch").classList.toggle("on",state.rehearsal);
+  ping(); toast(state.rehearsal?"Rehearsal mode ON (offline)":"Live mode");
+};
+
+// ---- recording ----
+let mediaRec, chunks=[];
+$("#orb").onclick=async()=>{
+  const orb=$("#orb");
+  if(mediaRec && mediaRec.state==="recording"){mediaRec.stop();return;}
+  try{
+    const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+    mediaRec=new MediaRecorder(stream); chunks=[];
+    mediaRec.ondataavailable=e=>chunks.push(e.data);
+    mediaRec.onstop=async()=>{
+      stream.getTracks().forEach(t=>t.stop());
+      orb.classList.remove("rec"); $("#recHint").textContent="Converting…";
+      const webm=new Blob(chunks,{type:mediaRec.mimeType});
+      const wav=await prepareRef(webm);
+      setRef(wav,"recording.wav");
+      $("#recHint").textContent="Tap to re-record";
+    };
+    mediaRec.start(); orb.classList.add("rec"); $("#recHint").textContent="Recording… tap to stop";
+  }catch(e){toast("Mic blocked — upload a file instead",true);}
+};
+
+$("#file").onchange=async e=>{const f=e.target.files[0]; if(!f)return;
+  try{ setRef(await prepareRef(f), f.name); }catch(err){ setRef(f, f.name); }};
+function setRef(blob,name){
+  state.refBlob=blob;
+  $("#refState").innerHTML=`✓ Reference ready — <b style="color:var(--ink)">${name}</b>`;
+  const p=$("#refPreview"); p.hidden=false; p.src=URL.createObjectURL(blob);
+}
+
+// decode -> 16kHz mono -> peak-normalize -> WAV  (VoxCPM's ideal reference format)
+async function prepareRef(blob){
+  const tmp=new (window.AudioContext||window.webkitAudioContext)();
+  const dec=await tmp.decodeAudioData(await blob.arrayBuffer());
+  const off=new OfflineAudioContext(1, Math.max(1,Math.ceil(16000*dec.duration)), 16000);
+  const s=off.createBufferSource(); s.buffer=dec; s.connect(off.destination); s.start();
+  const r=await off.startRendering();
+  const d=r.getChannelData(0);
+  let peak=0; for(let i=0;i<d.length;i++){const a=Math.abs(d[i]); if(a>peak)peak=a;}
+  const g=peak>0?Math.min(4,0.97/peak):1;          // gentle peak-normalisation
+  const len=d.length, out=new DataView(new ArrayBuffer(44+len*2));
+  const wr=(o,str)=>{for(let i=0;i<str.length;i++)out.setUint8(o+i,str.charCodeAt(i));};
+  wr(0,"RIFF");out.setUint32(4,36+len*2,true);wr(8,"WAVE");wr(12,"fmt ");
+  out.setUint32(16,16,true);out.setUint16(20,1,true);out.setUint16(22,1,true);
+  out.setUint32(24,16000,true);out.setUint32(28,32000,true);out.setUint16(32,2,true);
+  out.setUint16(34,16,true);wr(36,"data");out.setUint32(40,len*2,true);
+  let o=44;
+  for(let i=0;i<len;i++){let v=Math.max(-1,Math.min(1,d[i]*g));out.setInt16(o,v<0?v*0x8000:v*0x7FFF,true);o+=2;}
+  return new Blob([out],{type:"audio/wav"});
+}
+
+// ---- generate ----
+$("#go").onclick=async()=>{
+  const text=$("#text").value.trim();
+  if(!text)return toast("Enter some text",true);
+  const go=$("#go"); go.classList.add("busy"); go.disabled=true; $("#goLabel").textContent="Cloning…";
+  try{
+    let url;
+    if(state.rehearsal){
+      url="samples/"+state.emotion+".wav";
+      await fetch(url,{method:"HEAD"}).then(r=>{if(!r.ok)throw 0;}).catch(()=>{throw new Error("no sample for "+state.emotion);});
+    }else{
+      if(!state.api)throw new Error("Set the API URL in settings");
+      if(!state.refBlob)throw new Error("Record or upload a reference voice first");
+      const fd=new FormData();
+      fd.append("text",(EMO_PROMPT[state.emotion]||"")+text); fd.append("emotion","default"); fd.append("speed",$("#speed").value);
+      fd.append("reference",state.refBlob,"ref.wav");
+      const r=await fetch(state.api.replace(/\/$/,"")+"/clone",{method:"POST",body:fd});
+      if(!r.ok)throw new Error("Backend "+r.status+" — "+(await r.text()).slice(0,120));
+      url=URL.createObjectURL(await r.blob());
+    }
+    showOutput(url,text);
+  }catch(e){toast(e.message||"Failed",true);}
+  finally{go.classList.remove("busy");go.disabled=false;$("#goLabel").textContent="Clone & speak";}
+};
+
+function showOutput(url,text){
+  $("#outCard").style.display="block";
+  const a=$("#outAudio"); a.src=url; a.play().catch(()=>{});
+  $("#dl").href=url;
+  const emo=EMO.find(x=>x.k===state.emotion);
+  $("#outMeta").textContent=`${emo.e} ${emo.l}  ·  ${Number($("#speed").value).toFixed(2)}× speed`;
+  drawWave(url);
+  const h=document.createElement("div");h.className="hrow";
+  h.innerHTML=`<span class="tag">${emo.l}</span><span>${text.slice(0,42)}${text.length>42?"…":""}</span><button>▶</button>`;
+  h.querySelector("button").onclick=()=>{a.src=url;a.play();};
+  $("#history").prepend(h);
+  $("#outCard").scrollIntoView({behavior:"smooth",block:"center"});
+}
+
+// output waveform
+async function drawWave(url){
+  try{
+    const ctx=new (window.AudioContext||window.webkitAudioContext)();
+    const buf=await ctx.decodeAudioData(await (await fetch(url)).arrayBuffer());
+    const cv=$("#wave"),c=cv.getContext("2d"),W=cv.width,H=cv.height;
+    const data=buf.getChannelData(0),step=Math.floor(data.length/W);
+    c.clearRect(0,0,W,H);const g=c.createLinearGradient(0,0,W,0);
+    g.addColorStop(0,"#ff5c33");g.addColorStop(1,"#e6b15a");c.fillStyle=g;
+    for(let i=0;i<W;i++){let mx=0;for(let j=0;j<step;j++){const v=Math.abs(data[i*step+j]||0);if(v>mx)mx=v;}
+      const h=Math.max(2,mx*H*0.9);c.fillRect(i,(H-h)/2,1.5,h);}
+  }catch(e){}
+}
+
+// hero animated voiceprint
+(function heroWave(){
+  const cv=$("#heroWave");if(!cv)return;
+  const c=cv.getContext("2d");
+  function size(){cv.width=cv.clientWidth*2;cv.height=cv.clientHeight*2;c.scale(1,1);}
+  addEventListener("resize",size);size();
+  const N=72;let t=0;
+  (function loop(){
+    const W=cv.width,H=cv.height;c.clearRect(0,0,W,H);
+    const g=c.createLinearGradient(0,0,W,0);
+    g.addColorStop(0,"rgba(255,92,51,.25)");g.addColorStop(.5,"#ff8a4c");g.addColorStop(1,"rgba(230,177,90,.3)");
+    c.fillStyle=g;
+    const gap=W/N, bw=Math.max(2,gap*0.42);
+    for(let i=0;i<N;i++){
+      const env=Math.sin((i/N)*Math.PI);                 // taller in the middle
+      const a=Math.abs(Math.sin(t*1.6 + i*0.38))*0.7+0.12;
+      const h=env*a*H*0.92+4;
+      const x=i*gap+gap/2-bw/2;
+      c.beginPath();
+      if(c.roundRect)c.roundRect(x,(H-h)/2,bw,h,bw/2);else c.rect(x,(H-h)/2,bw,h);
+      c.fill();
+    }
+    t+=0.02;requestAnimationFrame(loop);
+  })();
+})();
+
+// boot
+ping(); setInterval(ping,15000);
+</script>
+</body>
+</html>
