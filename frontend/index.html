@@ -171,6 +171,22 @@
   .fcard h3{font-family:var(--serif);font-weight:420;font-size:20px;margin:0 0 8px}
   .fcard p{margin:0;color:var(--muted);font-size:14px;line-height:1.6}
 
+  /* ---------- comparison ---------- */
+  .cmp{display:grid;grid-template-columns:1fr auto 1fr;gap:20px;align-items:stretch}
+  @media(max-width:760px){.cmp{grid-template-columns:1fr}.cmp-arrow{transform:rotate(90deg);padding:4px 0}}
+  .cmp-card{border:1px solid var(--line);border-radius:20px;padding:24px;background:rgba(255,255,255,.012);
+    display:flex;flex-direction:column;justify-content:center}
+  .cmp-card.final{border-color:rgba(255,138,76,.4);
+    background:linear-gradient(180deg,rgba(255,92,51,.07),rgba(230,177,90,.03));box-shadow:0 14px 44px rgba(255,92,51,.13)}
+  .cmp-tag{font-family:var(--mono);font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:var(--faint)}
+  .cmp-card.final .cmp-tag{color:var(--gold)}
+  .cmp-name{font-family:var(--serif);font-weight:380;font-size:21px;margin:6px 0 16px}
+  .cmp-note{font-size:13px;color:var(--faint);margin-top:14px;display:flex;align-items:center;gap:8px}
+  .cmp-card.final .cmp-note{color:var(--muted)}
+  .cmp-dotR{width:7px;height:7px;border-radius:50%;background:var(--faint)}
+  .cmp-card.final .cmp-dotR{background:var(--good);box-shadow:0 0 8px var(--good)}
+  .cmp-arrow{font-family:var(--serif);font-size:34px;color:var(--ember);display:grid;place-items:center}
+
   /* ---------- footer ---------- */
   footer{border-top:1px solid var(--line);margin-top:40px;padding:40px 0 60px;
     display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;color:var(--faint);font-size:13px}
@@ -238,6 +254,29 @@
       <div><b>30+</b>languages</div>
     </div>
   </header>
+
+  <!-- COMPARISON -->
+  <section class="sec" id="compare">
+    <div class="sec-head">
+      <span class="sec-num">◆</span>
+      <div><h2>Baseline vs. our system</h2><p>Same voice, same words — an off-the-shelf baseline against the model we selected and built on.</p></div>
+    </div>
+    <div class="cmp">
+      <div class="cmp-card base">
+        <div class="cmp-tag">Baseline</div>
+        <div class="cmp-name">OpenVoice</div>
+        <audio controls src="compare/baseline_openvoice.wav"></audio>
+        <div class="cmp-note"><span class="cmp-dotR"></span>Robotic timbre · 22 kHz · weak speaker likeness</div>
+      </div>
+      <div class="cmp-arrow">→</div>
+      <div class="cmp-card final">
+        <div class="cmp-tag">Our system</div>
+        <div class="cmp-name">VoxCPM2</div>
+        <audio controls src="compare/final_voxcpm.wav"></audio>
+        <div class="cmp-note"><span class="cmp-dotR"></span>Natural, true-to-voice · 48 kHz · emotion &amp; prosody control</div>
+      </div>
+    </div>
+  </section>
 
   <!-- STUDIO -->
   <section class="sec" id="studio">
